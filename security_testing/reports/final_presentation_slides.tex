@@ -1,0 +1,311 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{tikz}
+
+\definecolor{bgbase}{HTML}{F7F8FC}
+\definecolor{ink}{HTML}{1B1E2B}
+\definecolor{accentA}{HTML}{FF6B6B}
+\definecolor{accentB}{HTML}{4ECDC4}
+\definecolor{accentC}{HTML}{4D96FF}
+\definecolor{accentD}{HTML}{FFE66D}
+
+\setbeamercolor{normal text}{fg=ink,bg=bgbase}
+\setbeamercolor{frametitle}{fg=ink,bg=bgbase}
+\setbeamercolor{title}{fg=ink}
+\setbeamercolor{subtitle}{fg=ink}
+\setbeamercolor{structure}{fg=accentC}
+\setbeamercolor{itemize item}{fg=accentA}
+\setbeamercolor{itemize subitem}{fg=accentB}
+
+\setbeamerfont{title}{series=\bfseries,size=\LARGE}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+
+\setbeamertemplate{footline}{}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+
+\setbeamertemplate{frametitle}{%
+  \vspace{0.2em}
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.8ex,dp=1.2ex,leftskip=0.7cm,rightskip=0.3cm]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}
+  \vspace{0.2em}
+}
+
+\setbeamertemplate{background canvas}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[bgbase] (current page.south west) rectangle (current page.north east);
+    \fill[accentB!28,opacity=0.28] ([xshift=-1.2cm,yshift=1.0cm]current page.south east) circle (3.0cm);
+    \fill[accentC!25,opacity=0.25] ([xshift=1.6cm,yshift=-0.8cm]current page.north west) circle (3.6cm);
+    \fill[accentA!18,opacity=0.22] ([xshift=-0.7cm,yshift=-0.6cm]current page.north east) circle (2.8cm);
+    \fill[accentD!22,opacity=0.20] ([xshift=0.7cm,yshift=0.9cm]current page.south west) circle (2.4cm);
+    \draw[accentC!35,opacity=0.35,line width=1.2pt,rounded corners=16pt]
+      ([xshift=0.9cm,yshift=0.9cm]current page.south west)
+      rectangle
+      ([xshift=-0.9cm,yshift=-0.9cm]current page.north east);
+  \end{tikzpicture}
+}
+
+\title[smoltcp QA \& Security]{Quality Assessment and Security Testing of smoltcp v0.12.0}
+\subtitle{Final Project Presentation}
+\author{CMPT 473 Team}
+\institute{Simon Fraser University}
+\date{April 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Presentation Roadmap}
+\begin{itemize}
+  \item Project context and testing scope
+  \item End-to-end methodology across 8 quality dimensions
+  \item Major findings from mutation, partitioning, fuzzing, conformance, performance, coverage, and safety
+  \item Cross-platform comparison: Windows vs WSL
+  \item Risks, limitations, and prioritized recommendations
+\end{itemize}
+\vspace{0.5em}
+\textbf{Target duration:} 10--15 minutes
+\end{frame}
+
+\begin{frame}{Project Context and Scope}
+\begin{itemize}
+  \item System under test: \textbf{smoltcp 0.12.0}, a Rust TCP/IP stack for embedded and constrained systems
+  \item Focus modules:
+  \begin{itemize}
+    \item \texttt{src/storage/assembler.rs}
+    \item \texttt{src/wire/ipv4.rs}
+    \item \texttt{src/wire/udp.rs}
+    \item \texttt{src/wire/tcp.rs}
+  \end{itemize}
+  \item Execution environments:
+  \begin{itemize}
+    \item Windows 10 (PowerShell, MSVC toolchain)
+    \item WSL Ubuntu 24.04.2 LTS (GNU/LLVM toolchain)
+  \end{itemize}
+  \item Goal: evaluate robustness, standards behavior, safety posture, test adequacy, and portability
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Methodology Overview (Sequential Test Campaign)}
+\begin{center}
+\includegraphics[width=0.84\linewidth]{figures/fig14_portability_matrix.png}
+\end{center}
+\vspace{-0.5em}
+\begin{itemize}
+  \item 8 suites executed sequentially on both platforms
+  \item Common artifacts: logs, CSV summaries, and reproducible scripts in \texttt{security\_testing/}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Mutation Adequacy: Core Result}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\begin{itemize}
+  \item Total mutants: \textbf{333}
+  \item Killed: \textbf{229}, Survived: \textbf{104}
+  \item Raw kill ratio: \textbf{68.77\%}
+  \item After equivalent analysis (2 equivalent in top 5 survivors):
+  \[
+    \frac{K}{M-E}=\frac{229}{333-2}=69.18\%
+  \]
+  \item Strongest module: \texttt{assembler.rs} at 89.41\%
+  \item Weaker areas: \texttt{ipv4.rs}, \texttt{udp.rs}, \texttt{tcp.rs} boundary logic
+\end{itemize}
+\end{column}
+\begin{column}{0.44\textwidth}
+\includegraphics[width=\linewidth]{figures/fig1_mutation_kill_ratio.png}
+\vspace{0.3em}
+\includegraphics[width=\linewidth]{figures/fig2_mutation_pie.png}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Mutation Analysis: Why Survivors Matter}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\includegraphics[width=\linewidth]{figures/fig13_equivalent_mutants.png}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Top-5 survivor review}
+\begin{itemize}
+  \item 2 survivors are equivalent (debug-only assertion or formatting path)
+  \item 3 survivors are killable and expose missing equality-boundary tests in reassembly logic
+\end{itemize}
+\vspace{0.4em}
+\textbf{Interpretation}
+\begin{itemize}
+  \item Existing tests are solid, but exact-boundary cases are underrepresented
+  \item Best improvement ROI: targeted tests around contig and hole boundaries in \texttt{Assembler::add}
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Input Partitioning and Conformance}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\textbf{Input Space Partitioning}
+\begin{itemize}
+  \item UDP model dimensions: 6
+  \item Generated cases: \textbf{480}
+  \item Additional IPv4 combinatorial cases: \textbf{216}
+  \item Total functional cases: \textbf{696}
+  \item Result: \textbf{100\% pass} on Windows and WSL
+\end{itemize}
+\textbf{Conformance}
+\begin{itemize}
+  \item 9 RFC-driven cases executed
+  \item All matched current implementation behavior
+\end{itemize}
+\end{column}
+\begin{column}{0.45\textwidth}
+\includegraphics[width=\linewidth]{figures/fig7_partition_heatmap.png}
+\vspace{0.3em}
+\includegraphics[width=\linewidth]{figures/fig6_conformance.png}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Standards Deviations (Documented)}
+\begin{itemize}
+  \item \textbf{Deviation 1: IPv4 IHL < 20 bytes accepted} when backing buffer is long enough
+  \item \textbf{Deviation 2: UDP over IPv6 accepts checksum = 0} in tested configuration
+\end{itemize}
+\vspace{0.5em}
+\textbf{Why this matters}
+\begin{itemize}
+  \item Behavior is implementation-consistent but less strict than RFC expectations
+  \item Could allow crafted or corrupted traffic to be treated as valid in edge scenarios
+\end{itemize}
+\vspace{0.5em}
+\textbf{Actionable direction}
+\begin{itemize}
+  \item Add strict-mode feature flags for RFC-enforcement without breaking existing deployments
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Security Fuzzing Outcome}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\begin{itemize}
+  \item 5 libFuzzer targets: packet parser, TCP headers, DHCP, IEEE 802.15.4, 6LoWPAN
+  \item Campaign budget: up to 240 seconds per target (60s + 180s runs)
+  \item \textbf{No crash artifacts} produced on WSL runs
+  \item Evidence of exploration depth: 759 unique edges on packet parser target
+\end{itemize}
+\vspace{0.4em}
+\textbf{Portability limitation}
+\begin{itemize}
+  \item Windows fuzzing blocked by MSVC sanitizer/runtime linkage issues
+\end{itemize}
+\end{column}
+\begin{column}{0.45\textwidth}
+\includegraphics[width=\linewidth]{figures/fig9_fuzzing_coverage.png}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Performance and Coverage Snapshot}
+\begin{columns}[T]
+\begin{column}{0.50\textwidth}
+\includegraphics[width=\linewidth]{figures/fig4_performance_throughput.png}
+\vspace{0.2em}
+\small
+Windows avg: 17.11 Gbps\newline
+WSL avg: 52.15 Gbps (about 3x)
+\end{column}
+\begin{column}{0.50\textwidth}
+\includegraphics[width=\linewidth]{figures/fig5_whitebox_coverage.png}
+\vspace{0.2em}
+\small
+Overall line coverage:\newline
+Windows 81.00\%, WSL 79.82\%
+\end{column}
+\end{columns}
+\vspace{0.4em}
+\begin{itemize}
+  \item Coverage strongest in \texttt{assembler.rs}; weakest in \texttt{tcp.rs}
+  \item Enhanced suites reached about 98.5\% to 98.8\% region coverage
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Safety Posture and Quality Dashboard}
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\includegraphics[width=\linewidth]{figures/fig8_unsafe_inventory.png}
+\end{column}
+\begin{column}{0.53\textwidth}
+\textbf{Safety findings}
+\begin{itemize}
+  \item Panic-safety tests passed on invalid inputs
+  \item 18 \texttt{unsafe} occurrences, all confined to PHY/FFI layer
+  \item No \texttt{unsafe} in core protocol parsing/state-machine modules
+\end{itemize}
+\vspace{0.5em}
+\includegraphics[width=\linewidth]{figures/fig12_test_dashboard.png}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Cross-Platform Summary}
+\begin{table}
+\centering
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.42\linewidth}cc}
+\toprule
+\textbf{Suite} & \textbf{Windows} & \textbf{WSL} \\
+\midrule
+Mutation adequacy & Pass & Pass \\
+Input partitioning & Pass & Pass \\
+Conformance & Pass (with deviations) & Pass (with deviations) \\
+Safety tests & Pass & Pass \\
+Coverage measurement & Pass & Pass \\
+Performance harness & Pass (custom harness) & Pass (same harness) \\
+Fuzzing campaigns & Blocked by toolchain & Pass \\
+\bottomrule
+\end{tabular}
+\end{table}
+\vspace{0.4em}
+\textbf{Bottom line:} most quality results are portable, but security-fuzzing workflow portability is not.
+\end{frame}
+
+\begin{frame}{Conclusions and Prioritized Recommendations}
+\textbf{Conclusions}
+\begin{itemize}
+  \item smoltcp shows strong robustness and safety characteristics overall
+  \item Highest residual quality risk is mutation survivors in protocol boundary logic
+  \item Main process risk is tooling portability for Windows fuzzing
+\end{itemize}
+\vspace{0.5em}
+\textbf{Prioritized next steps}
+\begin{enumerate}
+  \item Add boundary-focused tests for killable survivors (starting in assembler and wire modules)
+  \item Introduce optional strict RFC mode for IPv4 IHL and IPv6 UDP checksum checks
+  \item Expand fuzzing campaign durations and corpus growth on Linux/WSL CI
+  \item Investigate clang/LLVM-based Windows fuzzing pipeline to remove current blocker
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Q\&A}
+\centering
+\Large Questions and Discussion
+\vspace{1em}
+
+\normalsize
+All artifacts, logs, and generated outputs are in:\newline
+\texttt{security\_testing/} and \texttt{security\_testing/reports/}
+\end{frame}
+
+\end{document}
